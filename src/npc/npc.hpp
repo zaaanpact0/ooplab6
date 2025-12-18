@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <memory>
+#include <random>
 #include "../../include/config.hpp"
 
 class NPCVisitor;
@@ -11,17 +12,27 @@ protected:
     int x, y;
     bool alive;
     NPCType type;
+    
+    static std::random_device rd;
+    static std::mt19937 gen;
+    static std::uniform_int_distribution<> dice;
 
 public:
     NPC(const std::string& name, int x, int y, NPCType type);
     virtual ~NPC() = default;
 
-    std::string getName() const { return name; }
-    int getX() const { return x; }
-    int getY() const { return y; }
-    bool isAlive() const { return alive; }
-    NPCType getType() const { return type; }
-    void setAlive(bool status) { alive = status; }
+    std::string getName() const;
+    int getX() const;
+    int getY() const;
+    bool isAlive() const;
+    NPCType getType() const;
+    void setAlive(bool status);
+
+    void moveRandom();
+    int rollAttackDice() const;
+    int rollDefenseDice() const;
+    int getMoveDistance() const;
+    int getKillDistance() const;
     
     virtual void accept(NPCVisitor& visitor) = 0;
     double calculateDistance(const NPC& other) const;

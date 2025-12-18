@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 #include <vector>
+#include <functional>
 
 class NPC;
 class Bandit;
@@ -32,4 +33,6 @@ public:
     void visit(Bandit& bandit) override;
     void visit(Orc& orc) override;
     void visit(Werewolf& werewolf) override;
+    
+    bool tryKillWithDice(NPC& attacker, NPC& defender);
 };

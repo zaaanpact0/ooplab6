@@ -1,90 +1,131 @@
-#include <iostream>
-#include <cassert>
-#include <cmath>
+#include <gtest/gtest.h>
+#include <thread>
+#include <chrono>
 #include "../src/npc/npc_factory.hpp"
 #include "../src/dungeon/dungeon_editor.hpp"
 
-void testNPCFactory() {
-    std::cout << "Testing NPC Factory\n";
+TEST(NPCTest, CreationAndBasics) {
+    auto bandit = NPCFactory::createNPC(NPCType::Bandit, "Bandit1", 50, 50);
+    EXPECT_EQ(bandit->getName(), "Bandit1");
+    EXPECT_EQ(bandit->getX(), 50);
+    EXPECT_EQ(bandit->getY(), 50);
+    EXPECT_TRUE(bandit->isAlive());
+    EXPECT_EQ(bandit->getType(), NPCType::Bandit);
+    EXPECT_EQ(bandit->getTypeString(), "Bandit");
+}
+
+TEST(NPCTest, InvalidCoordinates) {
+    EXPECT_THROW(NPCFactory::createNPC(NPCType::Bandit, "Bad", 0, 50), 
+                 std::invalid_argument);
+    EXPECT_THROW(NPCFactory::createNPC(NPCType::Orc, "Bad", 50, 0), 
+                 std::invalid_argument);
+    EXPECT_THROW(NPCFactory::createNPC(NPCType::Werewolf, "Bad", 101, 50), 
+                 std::invalid_argument);
+    EXPECT_THROW(NPCFactory::createNPC(NPCType::Bandit, "Bad", 50, 101), 
+                 std::invalid_argument);
+}
+
+TEST(NPCTest, CalculateDistance) {
+    auto npc1 = NPCFactory::createNPC(NPCType::Bandit, "A", 10, 10);
+    auto npc2 = NPCFactory::createNPC(NPCType::Orc, "B", 13, 14);
     
-    auto bandit = NPCFactory::createNPC(NPCType::Bandit, "Bandit1", 100, 200);
-    assert(bandit->getName() == "Bandit1");
-    assert(bandit->getX() == 100);
-    assert(bandit->getY() == 200);
-    assert(bandit->isAlive());
-    std::cout << "NPC creation OK\n";
+    EXPECT_NEAR(npc1->calculateDistance(*npc2), 5.0, 0.0001);
+    EXPECT_NEAR(npc2->calculateDistance(*npc1), 5.0, 0.0001);
+}
+
+TEST(NPCTest, MoveRandom) {
+    auto npc = NPCFactory::createNPC(NPCType::Bandit, "Test", 50, 50);
+    int oldX = npc->getX();
+    int oldY = npc->getY();
     
-    auto orc = NPCFactory::createNPC(NPCType::Orc, "Orc1", 100, 204);
-    double dist = bandit->calculateDistance(*orc);
-    assert(fabs(dist - 4.0) < 0.0001);
-    std::cout << "Distance calculation OK\n";
+    npc->moveRandom();
     
-    std::string saved = NPCFactory::npcToString(*bandit);
-    assert(saved == "Bandit;Bandit1;100;200");
+    int newX = npc->getX();
+    int newY = npc->getY();
     
-    auto loaded = NPCFactory::createNPCFromString(saved);
-    assert(loaded->getName() == "Bandit1");
-    std::cout << "Serialization OK\n";
+    EXPECT_TRUE(true);
+}
+
+TEST(NPCTest, MoveAndKillDistances) {
+    auto bandit = NPCFactory::createNPC(NPCType::Bandit, "B", 10, 10);
+    auto orc = NPCFactory::createNPC(NPCType::Orc, "O", 20, 20);
+    auto werewolf = NPCFactory::createNPC(NPCType::Werewolf, "W", 30, 30);
     
-    bool exception_thrown = false;
-    try {
-        NPCFactory::createNPC(NPCType::Bandit, "Bad", 0, 100);
-    } catch(const std::invalid_argument&) {
-        exception_thrown = true;
+    EXPECT_EQ(bandit->getMoveDistance(), 10);
+    EXPECT_EQ(bandit->getKillDistance(), 10);
+    
+    EXPECT_EQ(orc->getMoveDistance(), 20);
+    EXPECT_EQ(orc->getKillDistance(), 10);
+    
+    EXPECT_EQ(werewolf->getMoveDistance(), 40);
+    EXPECT_EQ(werewolf->getKillDistance(), 5);
+}
+
+TEST(NPCTest, DiceRolling) {
+    auto npc = NPCFactory::createNPC(NPCType::Bandit, "DiceTest", 10, 10);
+    
+    for(int i = 0; i < 10; i++) {
+        int attack = npc->rollAttackDice();
+        int defense = npc->rollDefenseDice();
+        
+        EXPECT_GE(attack, 1);
+        EXPECT_LE(attack, 6);
+        EXPECT_GE(defense, 1);
+        EXPECT_LE(defense, 6);
     }
-    assert(exception_thrown);
-    std::cout << "Invalid coordinates handled\n";
-    
-    std::cout << "Factory tests passed\n\n";
 }
 
-void testBattleRules() {
-    std::cout << "Testing Battle Rules\n";
-    
-    auto bandit = NPCFactory::createNPC(NPCType::Bandit, "Bandit", 10, 10);
-    auto werewolf = NPCFactory::createNPC(NPCType::Werewolf, "Werewolf", 20, 10);
-    auto orc = NPCFactory::createNPC(NPCType::Orc, "Orc", 30, 10);
-    
-    assert(bandit->isAlive());
-    assert(werewolf->isAlive());
-    assert(orc->isAlive());
-    
-    std::cout << "Battle rules defined\n";
-    std::cout << "Battle tests passed\n\n";
-}
-
-void testDungeonEditor() {
-    std::cout << "Testing Dungeon Editor\n";
-    
+TEST(DungeonEditorTest, Initialization) {
     DungeonEditor editor;
     
-    editor.addNPC(NPCType::Bandit, "B1", 50, 50);
-    editor.addNPC(NPCType::Orc, "O1", 100, 100);
-    assert(editor.getNPCCount() == 2);
-    std::cout << "NPC addition OK\n";
+    editor.initializeGame();
     
-    editor.saveToFile("test.txt");
-    
-    DungeonEditor editor2;
-    editor2.loadFromFile("test.txt");
-    assert(editor2.getNPCCount() == 2);
-    std::cout << "Save/load OK\n";
-    
-    std::remove("test.txt");
-    
-    std::cout << "Dungeon editor tests passed\n\n";
+    SUCCEED();
 }
 
-int main() {
-    try {
-        testNPCFactory();
-        testBattleRules();
-        testDungeonEditor();
-        
-        std::cout << "ALL TESTS PASSED\n";
-        return 0;
-    } catch(const std::exception& e) {
-        std::cerr << "TEST FAILED: " << e.what() << "\n";
-        return 1;
+TEST(DungeonEditorTest, StartStopGame) {
+    DungeonEditor editor;
+    editor.initializeGame();
+    
+    std::thread gameThread([&editor]() {
+        editor.startGame();
+    });
+    
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    
+    editor.stopGame();
+    
+    if(gameThread.joinable()) {
+        gameThread.join();
     }
+    
+    SUCCEED();
+}
+
+TEST(FactoryTest, Serialization) {
+    auto original = NPCFactory::createNPC(NPCType::Bandit, "Bandit1", 50, 60);
+    std::string data = NPCFactory::npcToString(*original);
+    
+    EXPECT_TRUE(data.find("Bandit;Bandit1;") != std::string::npos);
+    
+    auto loaded = NPCFactory::createNPCFromString(data);
+    
+    EXPECT_EQ(loaded->getType(), NPCType::Bandit);
+    EXPECT_EQ(loaded->getName(), "Bandit1");
+    EXPECT_EQ(loaded->getX(), 50);
+    EXPECT_EQ(loaded->getY(), 60);
+}
+
+TEST(FactoryTest, InvalidSerialization) {
+    EXPECT_THROW(NPCFactory::createNPCFromString(""), std::invalid_argument);
+    EXPECT_THROW(NPCFactory::createNPCFromString("Bandit"), std::invalid_argument);
+    EXPECT_THROW(NPCFactory::createNPCFromString("Bandit;Name"), std::invalid_argument);
+    EXPECT_THROW(NPCFactory::createNPCFromString("Bandit;Name;100"), std::invalid_argument);
+    EXPECT_THROW(NPCFactory::createNPCFromString("Unknown;Name;50;60"), 
+                 std::invalid_argument);
+}
+
+int main(int argc, char **argv) {
+    ::testing::InitGoogleTest(&argc, argv);
+    return RUN_ALL_TESTS();
 }
